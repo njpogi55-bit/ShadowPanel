@@ -1,0 +1,249 @@
+
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>SHADOW ADMIN KEY PANEL</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+font-family:Inter,system-ui;
+background:
+radial-gradient(circle at top,#173b7a,#050b18 65%);
+color:#e9f3ff;
+}
+
+.center{
+min-height:100vh;
+display:flex;
+align-items:center;
+justify-content:center;
+}
+
+.card{
+width:660px;
+background:linear-gradient(180deg,#0f2144,#091426);
+padding:36px;
+border-radius:26px;
+box-shadow:0 60px 140px rgba(0,120,255,.35);
+backdrop-filter:blur(14px);
+animation:pop .45s ease;
+}
+
+@keyframes pop{
+from{transform:scale(.9);opacity:0}
+to{transform:scale(1);opacity:1}
+}
+
+h1{
+font-family:Orbitron;
+text-align:center;
+letter-spacing:3px;
+color:#7fd0ff;
+margin-bottom:18px;
+}
+
+input,select,button{
+width:100%;
+padding:14px;
+margin-top:12px;
+border-radius:16px;
+border:none;
+background:#0a1a35;
+color:#fff;
+font-size:14px;
+}
+
+button{
+background:linear-gradient(135deg,#3aa8ff,#6be0ff);
+font-weight:700;
+cursor:pointer;
+transition:.2s;
+}
+
+button:active{transform:scale(.96)}
+
+.list{
+max-height:340px;
+overflow:auto;
+margin-top:20px;
+}
+
+.item{
+background:#0b1f3f;
+border-radius:18px;
+padding:14px;
+margin-bottom:12px;
+animation:fade .3s;
+}
+
+@keyframes fade{
+from{opacity:0;transform:translateY(8px)}
+to{opacity:1}
+}
+
+.small{
+font-size:13px;
+color:#9fb8da;
+}
+
+.row{
+display:flex;
+gap:10px;
+margin-top:8px;
+}
+
+footer{
+text-align:center;
+margin-top:26px;
+font-size:12px;
+color:#8aa2c8;
+font-family:Orbitron;
+letter-spacing:1px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="center" id="login">
+<div class="card">
+<h1>ADMIN LOGIN</h1>
+
+<input id="adminKey" placeholder="Admin Password">
+<select id="section">
+<option value="">Select Section</option>
+<option>SHADOW</option>
+<option>HEX</option>
+<option>FS</option>
+<option>FS1</option>
+<option>FS2</option>
+<option>FS3</option>
+<option>FS4</option>
+</select>
+<input id="sectionKey" placeholder="Section Password">
+
+<button onclick="doLogin()">Authenticate</button>
+<p id="err" class="small"></p>
+</div>
+</div>
+
+<div class="center" id="app" style="display:none">
+<div class="card">
+<h1>SHADOW ADMIN KEY PANEL</h1>
+
+<input id="gUser" placeholder="Username">
+<input id="gAmt" type="number" placeholder="Amount">
+<select id="gUnit">
+<option value="days">Days</option>
+<option value="hours">Hours</option>
+<option value="minutes">Minutes</option>
+<option value="seconds">Seconds</option>
+</select>
+<input id="gDev" type="number" placeholder="Max Devices">
+
+<button onclick="gen()">Generate Key</button>
+<div id="genOut"></div>
+
+<div class="list" id="keyList"></div>
+
+<footer>Made by Shadow | LEAKING WILL LEAD TO CONSEQUENCES</footer>
+</div>
+</div>
+
+<script>
+let AK="",SEC="",SK="";
+const $=i=>document.getElementById(i);
+
+function doLogin(){
+ if(!adminKey.value||!section.value||!sectionKey.value){
+  err.textContent="Fill all information";return;
+ }
+ AK=adminKey.value;SEC=section.value;SK=sectionKey.value;
+ login.style.display="none";
+ app.style.display="flex";
+ load();
+}
+
+async function gen(){
+ genOut.innerHTML="";
+ const r=await fetch("/api/generate",{method:"POST",body:JSON.stringify({
+ adminKey:AK,section:SEC,sectionKey:SK,
+ user:gUser.value,amount:+gAmt.value,unit:gUnit.value,maxDevices:+gDev.value
+ })});
+ const j=await r.json();
+ if(!j.ok){alert(j.error);return;}
+ genOut.innerHTML=`
+ <div class="item">
+ ✅ Generation complete!
+ <div class="small">Key: <b>${j.key}</b></div>
+ <div class="small">Duration: ${j.info.duration}</div>
+ <div class="small">Max Devices: ${j.info.maxDevices}</div>
+ </div>`;
+ load();
+}
+
+async function load(){
+ const r=await fetch("/api/list",{method:"POST",body:JSON.stringify({
+ adminKey:AK,section:SEC,sectionKey:SK
+ }),cache:"no-store"});
+ const j=await r.json();
+ keyList.innerHTML="";
+ j.data.forEach(k=>{
+ keyList.innerHTML+=`
+ <div class="item">
+ <b>${k.key}</b>
+ <div class="small">Devices ${k.devices.length}/${k.maxDevices}</div>
+ <div class="small">Expires <span data-t="${k.expires}"></span></div>
+ <div class="row">
+ <input id="a_${k.key}" type="number" placeholder="Amount">
+ <select id="u_${k.key}">
+ <option value="days">Days</option>
+ <option value="hours">Hours</option>
+ <option value="minutes">Minutes</option>
+ <option value="seconds">Seconds</option>
+ </select>
+ </div>
+ <div class="row">
+ <button onclick="edit('${k.key}')">Edit</button>
+ <button onclick="del('${k.key}')">Delete</button>
+ </div>
+ </div>`;
+ });
+}
+
+setInterval(()=>{
+ document.querySelectorAll("[data-t]").forEach(e=>{
+ let ms=e.dataset.t-Date.now();
+ if(ms<=0){e.textContent="EXPIRED";return;}
+ let s=Math.floor(ms/1000),
+ m=Math.floor(s/60),
+ h=Math.floor(m/60),
+ d=Math.floor(h/24);
+ e.textContent=d?d+"d "+h%24+"h":h?h+"h "+m%60+"m":m?m+"m":s+"s";
+ });
+},1000);
+
+async function edit(k){
+ await fetch("/api/edit",{method:"POST",body:JSON.stringify({
+ adminKey:AK,section:SEC,sectionKey:SK,
+ key:k,amount:+$("a_"+k).value,unit:$("u_"+k).value
+ })});
+ load();
+}
+
+async function del(k){
+ await fetch("/api/delete",{method:"POST",body:JSON.stringify({
+ adminKey:AK,section:SEC,sectionKey:SK,key:k
+ })});
+ load();
+}
+</script>
+
+</body>
+</html>
